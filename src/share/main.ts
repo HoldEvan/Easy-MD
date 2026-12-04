@@ -1,10 +1,17 @@
+import subscript from 'markdown-it-sub';
+import superscript from 'markdown-it-sup';
+import { footnote, followFootnote, bindFootnotePreviews } from '../lib/markdown/footnotes';
+import { full as emoji } from 'markdown-it-emoji';
+import { latexMath } from '../lib/markdown/math';
+import { githubAlerts } from '../lib/markdown/alerts';
 import MarkdownIt from 'markdown-it';
-import { renderMermaidBlocks } from '../lib/markdown/mermaid';
+import { observeMermaidTheme, renderMermaidBlocks } from '../lib/markdown/mermaid';
 import { taskListPlugin } from '../lib/markdown/taskList';
 import { centerContainers } from './center';
 import { detailsContainers } from './details';
 import { htmlImages } from './images';
 import { keyboardLabels } from './kbd';
+import { htmlScripts } from './scripts';
 import { wikiLinks } from './wikiLinks';
 import { codeBlockControls } from './codeBlocks';
 import { copyWithFeedback } from './copyFeedback';
@@ -21,10 +28,12 @@ try { theme = localStorage.getItem('share-theme') === 'light' ? 'light' : 'dark'
 const app = { catalog: null as Catalog | null, selected: '', query: '', expanded: new Set<string>(), theme, static: document.body.dataset.static === 'true' || new URLSearchParams(location.search).has('static') || location.protocol === 'file:' };
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false, typographer: false });
 md.validateLink = (url: string) => safeHref(url) !== null;
+md.use(footnote).use(subscript).use(superscript).use(githubAlerts).use(latexMath).use(emoji, { shortcuts: {} });
 md.use(centerContainers);
 md.use(detailsContainers);
 md.use(htmlImages);
 md.use(keyboardLabels);
+md.use(htmlScripts);
 md.use(wikiLinks);
 taskListPlugin(md);
 codeBlockControls(md);
@@ -196,6 +205,7 @@ async function renderFile(entry: Entry): Promise<void> {
       const source = await response.text();
       const html = md.render(stripFrontmatter(source), { path: entry.path, notePaths: (app.catalog?.entries || []).filter(item => item.kind === 'markdown').map(item => item.path) });
       body.innerHTML = html;
+      bindFootnotePreviews(body);
       await renderMermaidBlocks(body);
       body.querySelectorAll<HTMLButtonElement>('.code-copy').forEach((button) => {
         button.addEventListener('click', async () => {
@@ -205,7 +215,7 @@ async function renderFile(entry: Entry): Promise<void> {
       });
       body.querySelectorAll('a').forEach((anchor) => {
         const href = anchor.getAttribute('href') || '';
-        if (href.startsWith('#')) anchor.addEventListener('click', (event) => { event.preventDefault(); const path = decodeURIComponentSafe(href.slice(1)); const target = findEntry(path); if (target) selectEntry(target); });
+        if (href.startsWith('#')) anchor.addEventListener('click', (event) => { event.preventDefault(); if (followFootnote(anchor, body)) return; const path = decodeURIComponentSafe(href.slice(1)); const target = findEntry(path); if (target) selectEntry(target); });
       });
       body.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => img.classList.add('broken-image')));
     } else if (entry.kind === 'image') {
@@ -233,6 +243,7 @@ async function renderFile(entry: Entry): Promise<void> {
 }
 async function init(): Promise<void> {
   document.documentElement.dataset.theme = app.theme;
+  observeMermaidTheme($('#content'));
   applyLanguage();
   $('#language-select').addEventListener('change', event => {
     setLanguage((event.target as HTMLSelectElement).value as ShareLanguage);

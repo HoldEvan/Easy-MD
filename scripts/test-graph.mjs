@@ -42,15 +42,19 @@ let opened = '';
 const api = { readTextFile: path => new Promise(resolve => pendingReads.set(path, resolve)), writeTextFile: async (path, text) => { writes.push({ path, text }); }, listAllFilesWithMtime: async () => [] };
 const source = readFileSync('src/components/graph/GraphView.vue', 'utf8').split('<script setup lang="ts">')[1].split('</script>')[0];
 globalThis.document = { documentElement: {} };
-globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#888888' });
+let background = '#ffffff', settingsChanged, themeChanged, mounted;
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => background });
+globalThis.ResizeObserver = class { observe() {} };
+globalThis.MutationObserver = class { constructor(fn) { this.fn = fn; } observe(target, options) { if (target === document.documentElement && options.attributeFilter.includes('data-theme')) themeChanged = this.fn; } };
+globalThis.window = { addEventListener() {} };
 globalThis.confirm = () => true;
 const component = evaluate(source + '\nexport { render, container, doc, loadDoc, editMode, selectedId, onSelectGraph, flushSave, scheduleSave, toggleEdit, onResize, searchQuery, locateNode, fitGraph };', {
-  vue: { ...vue, onMounted: () => {}, onBeforeUnmount: () => {} },
+  vue: { ...vue, onMounted: fn => { mounted = fn; }, onBeforeUnmount: () => {} },
   'force-graph': { default: function () { return fg; } },
   '../../stores/notesIndex': { useNotesIndexStore: () => vue.reactive({ notes }) },
   '../../stores/editor': { useEditorStore: () => ({ activePath: 'a.md', openNote: async path => { opened = path; } }) },
   '../../stores/ui': { useUiStore: () => ui },
-  '../../stores/settings': { useSettingsStore: () => ({}) },
+  '../../stores/settings': { useSettingsStore: () => ({ $subscribe: fn => { settingsChanged = fn; } }) },
   '../../lib/graph/data': graph,
   '../../lib/markdown/links': links,
   '../../i18n': { t: x => x, tf: x => x },
@@ -58,7 +62,13 @@ const component = evaluate(source + '\nexport { render, container, doc, loadDoc,
   '../../ipc/tauri': { api },
 });
 component.container.value = { clientWidth: 640, clientHeight: 480 };
-component.render();
+mounted();
+for (const next of ['#1e1e1e', '#ffffff']) {
+  settingsChanged?.(); // Pinia updates before the view transition applies the DOM theme.
+  background = next;
+  themeChanged?.();
+  assert.equal(callbacks.backgroundColor, next, 'graph follows applied theme');
+}
 assert.equal(callbacks.width, 640);
 assert.equal(callbacks.height, 480);
 component.container.value.clientWidth = 720;

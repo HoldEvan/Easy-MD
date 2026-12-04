@@ -1,51 +1,58 @@
 name: Publish verified release
 on:
-  workflow_dispatch:
+  workflow_run:
+    workflows: ['Release builds']
+    types: [completed]
 permissions:
   contents: write
   actions: read
 jobs:
   publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Verify source run and tag
+      - name: Resolve and verify release tag
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          gh api repos/${{ github.repository }}/actions/runs/44295102873 > run.json
-          jq -e '.conclusion == "success" and .head_sha == "3a40d2c94569dea41e5e231d0ed6f8ccbf9d70a4"' run.json
-          tag=$(gh api repos/${{ github.repository }}/git/ref/tags/v0.4.6 --jq '.object.sha')
-          commit=$(gh api repos/${{ github.repository }}/git/tags/$tag --jq '.object.sha')
-          test "$commit" = 3a40d2c94569dea41e5e231d0ed6f8ccbf9d70a4
+          gh api "repos/$GH_REPO/contents/package.json?ref=$SOURCE_SHA" --jq .content | base64 -d > package.json
+          version=$(jq -r .version package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          gh api "repos/$GH_REPO/git/ref/tags/$tag" > ref.json
+          sha=$(jq -r .object.sha ref.json)
+          if test "$(jq -r .object.type ref.json)" = tag; then
+            sha=$(gh api "repos/$GH_REPO/git/tags/$sha" --jq .object.sha)
+          fi
+          test "$sha" = "$SOURCE_SHA"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 44295102873
+          run-id: ${{ github.event.workflow_run.id }}
           path: artifacts
+          pattern: EasyMD-*
           merge-multiple: true
       - name: Publish installers and checksums
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
           cd artifacts
-          test -f EasyMD_0.4.6_x64-setup.exe
-          test -f EasyMD_0.4.6_aarch64.dmg
-          sha256sum *.exe *.dmg > SHA256SUMS.txt
-          cat > notes.md <<'EOF'
-          ## EasyMD 0.4.6
-
-          - macOS 原生标题栏、快捷键及 Finder 打开适配。
-          - 本地分享、密码登录、二维码、移动端布局与 NGINX 静态包导出。
-          - 图片悬浮预览及本地/S3/PicGo 上传；AI 模型列表获取。
-          - 图谱搜索、局部关系图、链接解析及空白图谱修复。
-          - Mermaid、任务列表、代码复制反馈、分享双链及日历布局改进。
-          - 修复 Windows 分享服务停止缓慢的问题。
-
-          Windows x64 使用 exe 安装程序；macOS Apple Silicon（M 系列）使用 aarch64.dmg。
-          两平台构建及 Rust 测试通过，安装包对应提交 3a40d2c。
-          macOS 使用 ad-hoc 签名，未做 Developer ID 公证；Windows 未配置商业代码签名。
-          EOF
-          gh release create v0.4.6 *.exe *.dmg SHA256SUMS.txt --repo ${{ github.repository }} --verify-tag --title 'EasyMD 0.4.6' --notes-file notes.md --draft
-          gh release edit v0.4.6 --repo ${{ github.repository }} --draft=false --latest
+          test -f "EasyMD_${VERSION}_x64-setup.exe"
+          test -f "EasyMD_${VERSION}_x64-portable.zip"
+          test -f "EasyMD_${VERSION}_aarch64.dmg"
+          test -f "EasyMD_${VERSION}_x64.dmg"
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 4
+          sha256sum *.exe *.zip *.dmg > SHA256SUMS.txt
+          printf '%s\n' 'Windows: x64 installer or portable ZIP (requires WebView2).' 'macOS: aarch64 for Apple Silicon; x64 for Intel.' 'macOS uses ad-hoc signing without notarization; Windows binaries are unsigned.' > notes.txt
+          gh release create "$RELEASE_TAG" *.exe *.zip *.dmg SHA256SUMS.txt --verify-tag --title "EasyMD $VERSION" --generate-notes --notes-file notes.txt --draft
+          gh release edit "$RELEASE_TAG" --draft=false --latest

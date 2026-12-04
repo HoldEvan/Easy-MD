@@ -8,6 +8,7 @@ mod image_upload;
 mod mcp;
 mod share;
 mod state;
+mod webdav;
 
 use std::path::{Component, Path, PathBuf};
 use tauri::Manager;
@@ -39,6 +40,43 @@ pub fn run() {
             serve_asset(ctx.app_handle(), &request.uri().to_string())
         })
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            {
+                use tauri::menu::{Menu, MenuItem};
+                let menu = Menu::default(app.handle())?;
+                let chinese = system_locale_is_chinese();
+                let devtools = MenuItem::with_id(
+                    app,
+                    "open-devtools",
+                    if chinese { "打开 DevTools" } else { "Open DevTools" },
+                    true,
+                    Some("CmdOrCtrl+Alt+I"),
+                )?;
+                // Tauri 的 macOS 默认菜单第一项是应用菜单，首个子项为 About。
+                let app_menu = menu
+                    .items()?
+                    .into_iter()
+                    .next()
+                    .and_then(|item| item.as_submenu().cloned())
+                    .ok_or_else(|| std::io::Error::other("Missing macOS application menu"))?;
+                app_menu.set_text("EasyMD")?;
+                if let Some(about) = app_menu.items()?.into_iter().next() {
+                    if let Some(about) = about.as_predefined_menuitem() {
+                        about.set_text(if chinese { "关于 EasyMD" } else { "About EasyMD" })?;
+                    }
+                }
+                app_menu.insert(&devtools, 1)?;
+                app.set_menu(menu)?;
+                app.on_menu_event(|app, event| {
+                    if event.id().as_ref() == "open-devtools" {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                            window.open_devtools();
+                        }
+                    }
+                });
+            }
             // 冷启动文件关联可能通过 argv 交付（所有桌面平台），先排队给前端读取；
             // macOS 已运行时的文档打开另由 RunEvent::Opened 处理。
             let st = app.state::<state::AppState>();
@@ -109,6 +147,10 @@ pub fn run() {
             commands::fsops::delete_files,
             commands::ai::ai_chat,
             commands::ai::ai_list_models,
+            webdav::webdav_get_config,
+            webdav::webdav_save_config,
+            webdav::webdav_test,
+            webdav::webdav_backup,
             share::share_status,
             share::share_start,
             share::share_stop,
@@ -150,6 +192,13 @@ pub fn run() {
             }
             let _ = (&app, &event);
         });
+}
+
+fn system_locale_is_chinese() -> bool {
+    ["LC_ALL", "LANG", "AppleLocale"]
+        .into_iter()
+        .filter_map(|key| std::env::var(key).ok())
+        .any(|value| value.to_ascii_lowercase().starts_with("zh"))
 }
 
 /// 只接受 EasyMD 能打开的后缀（仅 macOS 的 RunEvent::Opened 通路使用）

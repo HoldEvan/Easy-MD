@@ -1,3 +1,6 @@
+import subscript from 'markdown-it-sub';
+import superscript from 'markdown-it-sup';
+import { footnote } from './footnotes';
 // markdown-it 实例与渲染管线：wikilink / 标签 / 图片资源改写 / 标题锚点
 import MarkdownIt from "markdown-it";
 import { t } from "../../i18n";
@@ -15,9 +18,13 @@ export interface RenderOpts {
 
 // html:true 让论坛/网页复制来的原生 <img> 等 HTML 片段正常渲染
 // （VSCode/Obsidian 同为 true）；script 仍被 CSP script-src 'self' 阻断
+import { full as emoji } from "markdown-it-emoji";
+import { latexMath } from "./math";
+import { githubAlerts } from "./alerts";
 import { taskListPlugin } from "./taskList";
 
 const md: MarkdownIt = new MarkdownIt({ html: true, linkify: true, breaks: false });
+md.use(footnote).use(subscript).use(superscript).use(githubAlerts).use(latexMath).use(emoji, { shortcuts: {} });
 taskListPlugin(md);
 
 // markdown-it 默认把 file: / data: 也当危险协议拒绝解析（链接/图片都不出），

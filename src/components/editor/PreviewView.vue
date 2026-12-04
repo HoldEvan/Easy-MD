@@ -3,6 +3,7 @@
 </template>
 
 <script setup lang="ts">
+import { bindFootnotePreviews, followFootnote } from "../../lib/markdown/footnotes";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { api } from "../../ipc/tauri";
 import { useEditorStore } from "../../stores/editor";
@@ -20,7 +21,7 @@ import {
   slugify,
 } from "../../lib/markdown/renderer";
 import { isImageName, resolveTarget } from "../../lib/markdown/links";
-import { renderMermaidBlocks } from "../../lib/markdown/mermaid";
+import { observeMermaidTheme, renderMermaidBlocks } from "../../lib/markdown/mermaid";
 import { copyWithFeedback } from "../../lib/markdown/copyFeedback";
 import { t } from "../../i18n";
 import { clamp01, isScrollSyncLocked, lockScrollSync } from "../../lib/scrollSync";
@@ -30,6 +31,7 @@ const indexStore = useNotesIndexStore();
 const settings = useSettingsStore();
 const ui = useUiStore();
 const previewEl = ref<HTMLElement>();
+let stopObservingMermaid: (() => void) | undefined;
 const emit = defineEmits<{ jump: [target: { path?: string; anchor?: string; line?: number }] }>();
 
 /** 当前渲染上下文（html 与 fillEmbeds 共用） */
@@ -53,9 +55,11 @@ watch(
     // 重渲染（打字时的实时刷新）保持可视区顶部对应的源行不变，避免预览跳顶
     const keepLine = previewTopLine();
     previewEl.value.innerHTML = html.value;
-    await fillEmbeds(previewEl.value, 0);
-    await fixupRawImages(previewEl.value);
-    await renderMermaidBlocks(previewEl.value);
+    const root = previewEl.value;
+    await fillEmbeds(root, 0);
+    bindFootnotePreviews(root);
+    await fixupRawImages(root);
+    await renderMermaidBlocks(root);
     scrollToLine(keepLine);
     handlePendingJump();
   },
@@ -76,19 +80,23 @@ function onSourceScroll(e: Event) {
 }
 
 onMounted(async () => {
+  if (previewEl.value) stopObservingMermaid = observeMermaidTheme(previewEl.value);
   previewEl.value?.addEventListener("error", onImageError, true);
   previewEl.value?.addEventListener("scroll", onPreviewScroll);
   window.addEventListener("emd-scroll-source", onSourceScroll);
   if (previewEl.value && html.value) {
     previewEl.value.innerHTML = html.value;
-    await fillEmbeds(previewEl.value, 0);
-    await fixupRawImages(previewEl.value);
-    await renderMermaidBlocks(previewEl.value);
+    const root = previewEl.value;
+    await fillEmbeds(root, 0);
+    bindFootnotePreviews(root);
+    await fixupRawImages(root);
+    await renderMermaidBlocks(root);
     handlePendingJump();
   }
 });
 
 onUnmounted(() => {
+  stopObservingMermaid?.();
   previewEl.value?.removeEventListener("error", onImageError, true);
   previewEl.value?.removeEventListener("scroll", onPreviewScroll);
   window.removeEventListener("emd-scroll-source", onSourceScroll);
@@ -292,6 +300,7 @@ async function onClick(ev: MouseEvent) {
   }
   const a = target.closest("a");
   if (!a) return;
+  if (previewEl.value && followFootnote(a, previewEl.value)) { ev.preventDefault(); return; }
   if (a.classList.contains("internal-link")) {
     const target = a.dataset.target || "";
     const sub = a.dataset.subpath || "";

@@ -2,18 +2,22 @@
   <transition name="emd-fade">
     <div v-if="ui.settingsOpen" class="emd-modal-bg" @click.self="ui.settingsOpen = false">
     <div class="emd-modal st-modal">
-      <div class="st-tabs">
+      <div class="st-tabs" role="tablist" aria-orientation="vertical" :aria-label="t('layout.navigation')">
         <button
           v-for="t in tabs"
           :key="t.key"
           class="st-tab"
+          role="tab"
+          :aria-selected="tab === t.key"
+          :id="`settings-tab-${t.key}`"
+          :aria-controls="'settings-panel'"
           :class="{ 'is-active': tab === t.key }"
           @click="tab = t.key"
         >
           {{ t.label }}
         </button>
       </div>
-      <div class="st-body">
+      <div id="settings-panel" class="st-body" role="tabpanel" :aria-labelledby="`settings-tab-${tab}`">
         <transition name="emd-pane" mode="out-in">
         <!-- 通用 -->
         <div v-if="tab === 'general'" key="general" class="st-pane">
@@ -153,6 +157,10 @@
           <ImageUploadPane />
         </div>
 
+        <div v-else-if="tab === 'webdav'" key="webdav" class="st-pane">
+          <WebDavPane />
+        </div>
+
         <!-- AI -->
         <div v-else-if="tab === 'ai'" key="ai" class="st-pane">
           <AiPane />
@@ -189,6 +197,7 @@ import TemplatePane from "./TemplatePane.vue";
 import AiPane from "./AiPane.vue";
 import ImageUploadPane from "./ImageUploadPane.vue";
 import AboutPane from "./AboutPane.vue";
+import WebDavPane from "./WebDavPane.vue";
 import { useUiStore } from "../../stores/ui";
 import { useSettingsStore } from "../../stores/settings";
 import { useNotesIndexStore } from "../../stores/notesIndex";
@@ -219,6 +228,7 @@ const tabs = computed(() => [
   { key: "general", label: t("st.general") },
   { key: "templates", label: t("st.templates") },
   { key: "image-upload", label: t("st.imageUpload") },
+  { key: "webdav", label: t("backup.title") },
   { key: "ai", label: t("st.ai") },
   { key: "appearance", label: t("st.appearance") },
   { key: "mcp", label: t("st.mcp") },
@@ -290,21 +300,26 @@ async function addSnippet(name: string) {
 
 <style scoped>
 .st-modal {
-  width: 640px;
-  height: 480px;
+  width: min(880px, calc(100vw - 32px));
+  height: min(640px, calc(100dvh - 48px));
+  flex-direction: row;
 }
 .st-tabs {
   display: flex;
   flex-shrink: 0;
-  overflow-x: auto;
+  flex-direction: column;
+  width: 170px;
+  overflow-y: auto;
   gap: 4px;
-  padding: 10px 12px 0;
-  border-bottom: 1px solid var(--background-modifier-border);
+  padding: 16px 10px;
+  border-right: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
 }
 .st-tab {
   flex-shrink: 0;
-  white-space: nowrap;
-  padding: 6px 14px;
+  white-space: normal;
+  text-align: left;
+  padding: 9px 12px;
   border-radius: var(--radius-s);
   color: var(--text-muted);
 }
@@ -313,9 +328,10 @@ async function addSnippet(name: string) {
 }
 .st-tab.is-active {
   color: var(--text-normal);
-  box-shadow: inset 0 -2px 0 var(--interactive-accent);
+  background: var(--background-modifier-active-hover);
 }
 .st-body {
+  min-width: 0;
   flex: 1;
   overflow-y: auto;
 }
@@ -389,5 +405,14 @@ async function addSnippet(name: string) {
   align-items: center;
   gap: 6px;
   color: var(--text-muted);
+}
+@media (max-width: 640px) {
+  .st-tabs { width: 118px; padding: 12px 6px; }
+  .st-tab { padding: 8px; }
+  .st-row { flex-wrap: wrap; }
+  .st-row label:first-child { width: 100%; }
+  .st-seg { flex-wrap: wrap; }
+  .st-seg button { padding: 4px 8px; }
+  .st-row input, .st-select { min-width: 0; max-width: 100%; }
 }
 </style>

@@ -3,6 +3,22 @@
    所有界面颜色/字号/圆角一律取自本文件变量，禁止硬编码色值
    ============================================================ */
 
+:root { --alert-note: #58a6ff; --alert-warning: #d29922; }
+[data-theme="light"] { --alert-note: #0969da; --alert-warning: #946200; }
+.emd-footnote-tip { position: fixed; z-index: 100; max-width: min(28rem, calc(100vw - 12px)); box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-normal); box-shadow: var(--shadow-l1); font: 13px/1.5 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
+.footnote-ref { vertical-align: super; font-size: .75em; line-height: 0; }
+.footnote-ref > a, .footnote-pending { padding: .08em .25em; border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-accent); text-decoration: none; }
+.emd-math-display { overflow-x: auto; padding-block: .5em; margin-block: 1em; font-size: 1.1em; }
+.md-alert { margin-block: 1em; padding: 0.25em 1em; border-inline-start: 4px solid var(--alert-color); }
+.md-alert-note { --alert-color: var(--alert-note); }
+.md-alert-tip { --alert-color: var(--text-success); }
+.md-alert-important { --alert-color: var(--text-accent); }
+.md-alert-warning { --alert-color: var(--alert-warning); }
+.md-alert-caution { --alert-color: var(--text-error); }
+.md-alert-title { display: flex; align-items: center; gap: .5em; font-weight: 600; color: var(--alert-color); }
+.md-alert-title svg { flex: none; }
+.md-alert > :last-child { margin-bottom: 0; }
+
 :root {
   /* 字体：与 Obsidian 一致的系统栈（Windows 上落到 Segoe UI Variable） */
   --font-ui: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui,

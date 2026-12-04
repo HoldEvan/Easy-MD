@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>EasyMD — Markdown editor icon concept</title>
+  <desc>A folded document with the Markdown M and downward arrow, a purple editing pencil, on a charcoal rounded tile.</desc>
+  <!-- Palette follows src/assets/theme.css: charcoal, paper and accent purple. -->
+  <defs>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="190%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#161616" flood-opacity=".3"/></filter>
+  </defs>
+  <rect x="96" y="96" width="832" height="832" rx="186" fill="#1e1e1e"/>
+  <rect x="110" y="110" width="804" height="804" rx="174" fill="none" stroke="#333333" stroke-width="3"/>
+  <g filter="url(#shadow)">
+    <rect x="246" y="214" width="468" height="596" rx="42" fill="#8b6cef" transform="rotate(-8 480 512)"/>
+    <path d="M310 192H606L738 324V730Q738 774 694 774H310Q266 774 266 730V236Q266 192 310 192Z" fill="#f2f2f2"/>
+    <path d="M606 192V286Q606 324 644 324H738Z" fill="#dcddde"/>
+  </g>
+  <!-- Heading syntax and text lines -->
+  <g stroke="#8b6cef" stroke-width="14" stroke-linecap="round">
+    <path d="M332 278L320 342M366 278L354 342M310 300H380M306 324H376"/>
+    <path d="M414 297H546" stroke-width="16"/>
+  </g>
+  <!-- Markdown signature, drawn as paths for font-independent export -->
+  <path d="M320 540V402H350L395 462L440 402H470V540H434V462L395 514L356 462V540Z" fill="#1e1e1e"/>
+  <path d="M542 402H578V483H612L560 540L508 483H542Z" fill="#1e1e1e"/>
+  <g stroke="#999999" stroke-width="13" stroke-linecap="round">
+    <path d="M324 602H606"/><path d="M324 641H532"/>
+  </g>
+  <!-- Small source-code detail -->
+  <path d="M345 687L326 704L345 721M386 687L405 704L386 721" fill="none" stroke="#8b6cef" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Editing pencil, with paper-coloured separation for legibility -->
+  <g transform="rotate(38 695 641)" stroke-linejoin="round">
+    <path d="M658 453Q658 437 674 437H716Q732 437 732 453V737L695 800L658 737Z" fill="#8b6cef" stroke="#1e1e1e" stroke-width="14"/>
+    <path d="M658 485H732" stroke="#f2f2f2" stroke-width="12"/>
+    <path d="M679 507V718" stroke="#b8b8b8" stroke-opacity=".5" stroke-width="8" stroke-linecap="round"/>
+    <path d="M660 734H730L695 795Z" fill="#dcddde"/>
+    <path d="M682 772L695 795L708 772Z" fill="#1e1e1e"/>
+  </g>
+</svg>

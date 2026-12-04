@@ -35,6 +35,20 @@ assert.match(login, /name="password" type="password"/);
 const css = `${await readFile(new URL('src/assets/theme.css', root), 'utf8')}\n${await readFile(new URL('src/share/site.css', root), 'utf8')}`;
 const bundle = await build({ entryPoints: [new URL('src/share/main.ts', root).pathname], bundle: true, platform: 'browser', format: 'iife', write: false, loader: { '.css': 'empty' } });
 let noteRequests = 0;
+const note = [
+  '# 用户内容 User content',
+  '![](<assets/Pasted image.png>)',
+  '![](../assets/Pasted%20image.png)',
+  '<img src="/assets/Pasted%20image.png">',
+  '<details><summary>16 previous messages</summary>\n\n**Hidden messages**\n\n</details>',
+  '[[missing]]',
+  '```js\nconst value = 1;\n```',
+  'Water is H<sub>2</sub>O.\nThe area is 10 m<sup>2</sup>.',
+  'Water is H~2~O.\nThe area is 10 m^2^.',
+  '```html\nWater is H<sub>2</sub>O.\nThe area is 10 m<sup>2</sup>.\n```',
+  'Inline math: $x^2 + y^2$.',
+  '$$\nx^2 + y^2\n$$',
+].join('\n\n');
 const harness = `<!doctype html><html><body><pre id="result">RUNNING</pre><iframe id="site"></iframe><iframe id="login"></iframe><script>
 (async () => {
  const assert = (value, message) => { if (!value) throw new Error(message); };
@@ -67,6 +81,17 @@ const harness = `<!doctype html><html><body><pre id="result">RUNNING</pre><ifram
   assert(doc.querySelector('.code-copy').getAttribute('aria-label') === 'Copy code', 'English code label');
   assert(doc.querySelector('time').textContent.startsWith('Updated: '), 'English date');
   assert(doc.querySelector('#vault-name').textContent === '用户知识库', 'Vault name preserved');
+  const rendered = doc.querySelector('.file-body');
+  assert(rendered.querySelectorAll('sub').length === 2, 'HTML and Markdown subscripts render');
+  assert(rendered.querySelectorAll('sup').length === 2, 'HTML and Markdown superscripts render');
+  assert([...rendered.querySelectorAll('sub, sup')].every(tag => tag.textContent === '2'), 'Script labels contain the sample number');
+  assert([...rendered.querySelectorAll('pre code')].some(code => code.textContent.includes('H<sub>2</sub>O.') && code.textContent.includes('m<sup>2</sup>.')), 'HTML syntax stays literal in code');
+  const displayMath = rendered.querySelector('.emd-math-display math');
+  const inlineMath = rendered.querySelector('p > math');
+  assert(displayMath && inlineMath, 'Display and inline MathML render');
+  const fontSize = node => parseFloat(frame.contentWindow.getComputedStyle(node).fontSize);
+  assert(Math.abs(fontSize(displayMath) / fontSize(rendered) - 1.1) < 0.01, 'Display formulas are 10% larger');
+  assert(Math.abs(fontSize(inlineMath) / fontSize(rendered) - 1) < 0.01, 'Inline formula size is preserved');
   doc.querySelector('#reading-mode').click();
   const body = doc.querySelector('.file-body');
   const treeRow = doc.querySelector('.tree-row.active');
@@ -128,7 +153,7 @@ const server = createServer((request, response) => {
   else if (pathname === '/catalog.json') {
     body = JSON.stringify({ name: '用户知识库', stats: { files: 1, folders: 1, notes: 1, bytes: 100 }, entries: [{ path: 'Folder', kind: 'folder' }, { path: 'Folder/Note.md', kind: 'markdown', modified: 1700000000 }, { path: 'assets/Pasted image.png', kind: 'image' }] }); type = 'application/json';
   } else if (pathname === '/files/assets/Pasted%20image.png') { body = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16"><rect width="24" height="16" fill="purple"/></svg>'; type = 'image/svg+xml'; }
-  else if (pathname === '/files/Folder/Note.md') { noteRequests++; body = '# 用户内容 User content\n\n![](<assets/Pasted image.png>)\n\n![](../assets/Pasted%20image.png)\n\n<img src="/assets/Pasted%20image.png">\n\n<details><summary>16 previous messages</summary>\n\n**Hidden messages**\n\n</details>\n\n[[missing]]\n\n```js\nconst value = 1;\n```'; type = 'text/plain'; }
+  else if (pathname === '/files/Folder/Note.md') { noteRequests++; body = note; type = 'text/plain'; }
   else { response.writeHead(404); response.end(); return; }
   // The login frame needs to be inspected by this same-origin harness; retain the exact production script policy.
   const headers = { 'Content-Type': type };

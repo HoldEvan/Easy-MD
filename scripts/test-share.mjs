@@ -33,7 +33,8 @@ const kbdCode = await transform(kbdSource, { loader: 'ts', format: 'esm' });
 const { keyboardLabels } = await import(`data:text/javascript;base64,${Buffer.from(kbdCode.code).toString('base64')}`);
 const { wikiLinks, resolveWikiNote } = await importShareModule('wikiLinks');
 const { detailsContainers } = await importShareModule('details');
-const md = new MarkdownIt({ html: false }).use(centerContainers).use(detailsContainers).use(codeBlockControls).use(htmlImages).use(keyboardLabels).use(wikiLinks);
+const { htmlScripts } = await importShareModule('scripts');
+const md = new MarkdownIt({ html: false }).use(centerContainers).use(detailsContainers).use(codeBlockControls).use(htmlImages).use(keyboardLabels).use(htmlScripts).use(wikiLinks);
 assert.match(md.render('<details><summary>16 previous messages</summary>\n\nHidden text\n\n</details>'), /<details>\s*<summary>16 previous messages<\/summary>/);
 assert.match(md.render('<details open><summary>**Messages**</summary>body</details>'), /<details open="">\s*<summary><strong>Messages<\/strong><\/summary>/);
 assert.match(md.render('<details>\n<summary>Messages</summary>\n\n**Bold**\n\n- Item\n\n</details>'), /<strong>Bold<\/strong>[\s\S]*<li>Item<\/li>/);
@@ -54,6 +55,14 @@ assert.match(md.render('[[笔记|<script>]]', wikiEnv), /&lt;script&gt;/);
 for (const literal of ['`[[笔记|别名]]`', '```\n[[笔记|别名]]\n```', '<!-- [[笔记|别名]] -->']) assert.doesNotMatch(md.render(literal, wikiEnv), /class="vault-link"/);
 assert.match(md.render('<kbd>Ctrl</kbd>+<kbd>F5</kbd>'), /<kbd>Ctrl<\/kbd>\+<kbd>F5<\/kbd>/);
 assert.match(md.render('<kbd>&lt; &amp; &gt;</kbd>'), /<kbd>&lt; &amp; &gt;<\/kbd>/);
+for (const sample of ['Water is H<sub>2</sub>O.', 'The area is 10 m<sup>2</sup>.']) {
+  assert.equal(md.renderInline(sample), sample);
+}
+assert.equal(md.renderInline('<SUB>2</SUB> <sup >n + 1</sup >'), '<sub>2</sub> <sup>n + 1</sup>');
+assert.equal(md.renderInline('<sub>&lt; &amp; &gt;</sub>'), '<sub>&lt; &amp; &gt;</sub>');
+for (const literal of ['`<sup>2</sup>`', '```html\n<sub>2</sub>\n```', '    <sup>2</sup>', '<!-- <sup>2</sup> -->', '\\<sub>2</sub>', '<sub style="color:red">2</sub>', '<sup onclick="alert(1)">2</sup>', '<sup>2</sub>']) {
+  assert.doesNotMatch(md.render(literal), /<(?:sup|sub)(?:\s|>)/);
+}
 for (const literal of ['`<kbd>Ctrl</kbd>`', '```html\n<kbd>Ctrl</kbd>\n```', '<!-- <kbd>Ctrl</kbd> -->', '<kbd onclick="alert(1)">Ctrl</kbd>']) {
   assert.doesNotMatch(md.render(literal), /<kbd(?:\s|>)/);
 }

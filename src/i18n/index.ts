@@ -4,6 +4,8 @@ import { platformText } from "../lib/platform";
 import { shareMessages } from "./share";
 import { imageUploadMessages } from "./imageUpload";
 import { graphMessages } from "./graph";
+import { backupMessages } from "./backup";
+import { layoutMessages } from "./layout";
 
 export type Lang = "zh" | "en";
 
@@ -12,6 +14,8 @@ const dict: Record<string, [string, string]> = {
   ...shareMessages,
   ...imageUploadMessages,
   ...graphMessages,
+  ...backupMessages,
+  ...layoutMessages,
   // ---- 通用 ----
   "c.cancel": ["取消", "Cancel"],
   "c.confirm": ["确定", "OK"],

@@ -158,7 +158,6 @@ import ForceGraphFactory from "force-graph";
 import { useNotesIndexStore } from "../../stores/notesIndex";
 import { useEditorStore } from "../../stores/editor";
 import { useUiStore } from "../../stores/ui";
-import { useSettingsStore } from "../../stores/settings";
 import { buildAutoGraph, localGraph } from "../../lib/graph/data";
 import { resolveTarget } from "../../lib/markdown/links";
 import { t, tf } from "../../i18n";
@@ -179,7 +178,7 @@ const GRAPH_DIR = "graphs";
 const indexStore = useNotesIndexStore();
 const editor = useEditorStore();
 const ui = useUiStore();
-const settings = useSettingsStore();
+
 
 // ---------- 状态 ----------
 const showOrphans = ref(true);
@@ -188,7 +187,7 @@ const localDepth = ref(1);
 const searchQuery = ref("");
 const searchIndex = ref(0);
 let resizeObserver: ResizeObserver | undefined;
-let unsubscribeSettings: (() => void) | undefined;
+let themeObserver: MutationObserver | undefined;
 let disposed = false;
 let loadRevision = 0;
 let docPath = "";
@@ -339,6 +338,8 @@ function render() {
   const bg = cssVar("--background-primary");
   const faintColor = cssVar("--text-faint");
   const mutedColor = cssVar("--text-muted");
+  const highlight = cssVar("--text-on-accent");
+  let sphereLight: CanvasGradient | undefined;
 
   if (!fg) {
     fg = new ForceGraph(container.value);
@@ -361,6 +362,18 @@ function render() {
             ctx.fillStyle = n.unresolved ? faintColor : accent;
           }
           ctx.fill();
+          // A soft upper-left light gives depth without changing node positions or hit areas.
+          ctx.save();
+          ctx.translate(n.x || 0, n.y || 0);
+          ctx.scale(r, r);
+          if (!sphereLight) {
+            sphereLight = ctx.createRadialGradient(-0.45, -0.5, 0, -0.45, -0.5, 1.7);
+            sphereLight.addColorStop(0, hexA(highlight, 0.30));
+            sphereLight.addColorStop(1, hexA(highlight, 0));
+          }
+          ctx.fillStyle = sphereLight;
+          ctx.fill();
+          ctx.restore();
           if (isSel) {
             ctx.strokeStyle = accent;
             ctx.lineWidth = 2 / globalScale;
@@ -870,7 +883,9 @@ onMounted(() => {
   window.addEventListener("resize", onResize);
   window.addEventListener("keydown", onEsc);
   window.addEventListener("emd-graph-changed", onGraphChanged);
-  unsubscribeSettings = settings.$subscribe(() => render());
+  // View Transitions may apply the DOM theme after the settings mutation.
+  themeObserver = new MutationObserver(render);
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 });
 
 onBeforeUnmount(() => {
@@ -878,7 +893,7 @@ onBeforeUnmount(() => {
   disposed = true;
   loadRevision++;
   resizeObserver?.disconnect();
-  unsubscribeSettings?.();
+  themeObserver?.disconnect();
   window.removeEventListener("resize", onResize);
   window.removeEventListener("keydown", onEsc);
   window.removeEventListener("emd-graph-changed", onGraphChanged);
