@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { build, transform } from 'esbuild';
 async function importShareModule(name) {
-  const result = await build({ entryPoints: [new URL(`../src/share/${name}.ts`, import.meta.url).pathname], bundle: true, platform: 'node', format: 'esm', write: false });
+  const result = await build({ entryPoints: [fileURLToPath(new URL(`../src/share/${name}.ts`, import.meta.url))], bundle: true, platform: 'node', format: 'esm', write: false });
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString('base64')}`);
 }
 const source = await readFile(new URL('../src/share/utils.ts', import.meta.url), 'utf8');
