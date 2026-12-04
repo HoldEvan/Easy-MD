@@ -27,7 +27,7 @@ The workflow retains the existing ad-hoc re-signing step after copying the `.app
 
 ## Running and publishing
 
-`Release builds` runs for a `v*` tag push or by manual dispatch and uploads build artifacts only; it does not create a GitHub Release. The existing `Publish verified release` workflow is a one-off workflow pinned to the already-published `v0.4.6` run. Do not reuse it for these builds: a future release must use a new version/tag and update its source-run and expected-file checks to cover all four packages. Do not overwrite the existing `v0.4.6` release as a test target.
+`Release builds` runs for a `v*` tag push or by manual dispatch. Tag builds require the tag to match the version in `package.json`. After all three platforms pass, `Publish verified release` verifies that the version tag points to the successful build's exact commit, requires all four packages, generates `SHA256SUMS.txt`, and publishes a new GitHub Release. Manual dispatch only produces build artifacts. Use a new version and tag for each release; do not overwrite an existing public release.
 
 For a local Windows build, run these commands from the repository root in PowerShell:
 
